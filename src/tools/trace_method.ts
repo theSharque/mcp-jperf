@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { existsSync } from "node:fs";
 import { streamJfrJsonEvents } from "../utils/jdk.js";
-import { resolveProfilePath } from "../utils/paths.js";
+import { JFR_FILE_NOT_FOUND_HINT, resolveProfilePath } from "../utils/paths.js";
 import { getStackTrace, getMethodKey } from "../utils/jfr-json.js";
 import { formatError } from "../utils/errors.js";
 
@@ -20,7 +20,7 @@ export async function traceMethod(input: TraceMethodInput, context?: unknown): P
   const filepath = resolveProfilePath(input.filepath);
 
   if (!existsSync(filepath)) {
-    return formatError(`File not found: ${filepath}`, "FILE_NOT_FOUND", "Create a recording with start_profiling and stop_profiling.");
+    return formatError(`File not found: ${filepath}`, "FILE_NOT_FOUND", JFR_FILE_NOT_FOUND_HINT);
   }
 
   const events = input.events ?? ["jdk.ExecutionSample"];

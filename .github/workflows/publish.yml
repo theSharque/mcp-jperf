@@ -17,9 +17,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
-          cache: "npm"
 
       - run: npm ci
       - run: npm run build
@@ -27,9 +26,7 @@ jobs:
 
       - name: Publish to npm
         id: npm
-        run: npm publish --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish
         continue-on-error: true
 
       - name: Wait until npm has this version

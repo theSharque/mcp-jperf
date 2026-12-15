@@ -15,7 +15,10 @@ import { heapHistogram } from "./tools/heap_histogram.js";
 import { heapLiveHistogramDiff } from "./tools/heap_live_histogram_diff.js";
 import { gcEfficiency } from "./tools/gc_efficiency.js";
 import { heapDump } from "./tools/heap_dump.js";
+import { parseHprofHistogramTool, parseHprofHistogramSchema } from "./tools/parse_hprof.js";
+import { listOfflineFiles, listOfflineFilesSchema } from "./tools/list_offline.js";
 import { heapInfo } from "./tools/heap_info.js";
+import { JFR_FILEPATH_DESCRIBE } from "./utils/paths.js";
 import { vmInfo } from "./tools/vm_info.js";
 import { listJfrRecordings } from "./tools/list_jfr_recordings.js";
 import { checkDeadlock } from "./tools/check_deadlock.js";
@@ -222,7 +225,7 @@ server.registerTool(
   "heap_dump",
   {
     description:
-      "Creates .hprof for Eclipse MAT / VisualVM. After heap_live_histogram_diff picks a growing class, use MAT Path to GC Roots (exclude weak/soft). Saved to recordings/heap_dump.hprof. Warning: large file.",
+      "Creates .hprof on a live PID (recordings/heap_dump.hprof). Analyze an existing dump with parse_hprof_histogram; MAT still needed for Path to GC Roots. Warning: large file.",
     inputSchema: z.object({
       pid: z
         .number()
@@ -233,6 +236,30 @@ server.registerTool(
   },
   async (args) => ({
     content: [{ type: "text", text: await heapDump(args) }],
+  })
+);
+
+server.registerTool(
+  "parse_hprof_histogram",
+  {
+    description:
+      "Offline shallow class histogram from an existing .hprof (no live JVM). Shortcut heap_dump or any absolute/cwd-relative path. Optional classPrefix filters a package. Not Path to GC Roots.",
+    inputSchema: parseHprofHistogramSchema,
+  },
+  async (args, context) => ({
+    content: [{ type: "text", text: await parseHprofHistogramTool(args, context) }],
+  })
+);
+
+server.registerTool(
+  "list_offline_files",
+  {
+    description:
+      "List .jfr and .hprof files in a directory (default recordings/). Use for client dumps/recordings on disk; not the same as list_jfr_recordings (live jcmd JFR.check).",
+    inputSchema: listOfflineFilesSchema,
+  },
+  async (args) => ({
+    content: [{ type: "text", text: await listOfflineFiles(args) }],
   })
 );
 
@@ -279,7 +306,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr file. Shortcuts: 'new_profile' (current, default) or 'old_profile' (previous). Or full path e.g. recordings/new_profile.jfr."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       className: z
         .string()
         .describe("Fully qualified class name (e.g. com.example.MyService) or a substring to match. Used to filter stack frames."),
@@ -314,7 +341,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr file. Shortcuts: 'new_profile' (current, default) or 'old_profile' (previous). Or full path e.g. recordings/new_profile.jfr."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       events: z
         .array(z.string())
         .optional()
@@ -344,7 +371,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr file. Shortcuts: 'new_profile' (current, default) or 'old_profile' (previous). Or full path e.g. recordings/new_profile.jfr."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       topN: z
         .number()
         .int()
@@ -369,9 +396,9 @@ server.registerTool(
   "gc_efficiency",
   {
     description:
-      "GC efficiency from .jfr: pause time vs freed bytes per collector/cause. Use after stop_profiling; complements profile_memory and heap_info. Not a general JFR summary (see parse_jfr_summary).",
+      "GC efficiency from .jfr: pause time vs freed bytes per collector/cause. Works on any existing .jfr via filepath; complements profile_memory and heap_info. Not a general JFR summary (see parse_jfr_summary).",
     inputSchema: z.object({
-      filepath: z.string().optional().default("new_profile"),
+      filepath: z.string().optional().default("new_profile").describe(JFR_FILEPATH_DESCRIBE),
       topN: z.number().int().min(1).max(100).optional().default(10),
     }),
   },
@@ -389,7 +416,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr file. Shortcuts: 'new_profile' (current, default) or 'old_profile' (previous). Or full path e.g. recordings/new_profile.jfr."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       topN: z
         .number()
         .int()
@@ -414,7 +441,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr file. Shortcuts: 'new_profile' (current, default) or 'old_profile' (previous). Or full path e.g. recordings/new_profile.jfr."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       topN: z
         .number()
         .int()
@@ -440,7 +467,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr. Shortcuts: new_profile, old_profile, or absolute path."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       topN: z
         .number()
         .int()
@@ -466,7 +493,7 @@ server.registerTool(
         .string()
         .optional()
         .default("new_profile")
-        .describe("Path to .jfr. Shortcuts: new_profile, old_profile."),
+        .describe(JFR_FILEPATH_DESCRIBE),
       topN: z.number().int().min(1).max(100).optional().default(10).describe("Top N paths/methods."),
     }),
   },
@@ -481,7 +508,7 @@ server.registerTool(
     description:
       "Lock contention from JFR: synchronized monitors (JavaMonitorBlocked) and j.u.c parking (ThreadPark). Live wait chains: analyze_threads structured=true. Deadlocks: check_deadlock. Enable events via custom .jfc if missing.",
     inputSchema: z.object({
-      filepath: z.string().optional().default("new_profile"),
+      filepath: z.string().optional().default("new_profile").describe(JFR_FILEPATH_DESCRIBE),
       topN: z.number().int().min(1).max(100).optional().default(10),
     }),
   },
@@ -496,7 +523,7 @@ server.registerTool(
     description:
       "CPU-style cumulative hotspots from jdk.NativeMethodSample stacks. Recording must enable NativeMethodSample (often requires custom .jfc).",
     inputSchema: z.object({
-      filepath: z.string().optional().default("new_profile"),
+      filepath: z.string().optional().default("new_profile").describe(JFR_FILEPATH_DESCRIBE),
       topN: z.number().int().min(1).max(100).optional().default(10),
     }),
   },

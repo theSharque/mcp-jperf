@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { streamJfrJsonEvents } from "./jdk.js";
-import { resolveProfilePath } from "./paths.js";
+import { JFR_FILE_NOT_FOUND_HINT, resolveProfilePath } from "./paths.js";
 import { formatError } from "./errors.js";
 import {
   getEventType,
@@ -45,7 +45,7 @@ export async function streamJfrEvents(
     return formatError(
       `File not found: ${filepath}`,
       "FILE_NOT_FOUND",
-      "Create a recording with start_profiling and stop_profiling."
+      JFR_FILE_NOT_FOUND_HINT
     );
   }
 

@@ -44,7 +44,9 @@ This is a documented AI workflow — not a separate tool. Steps:
 3. `start_profiling` → reproduce load → `stop_profiling`
 4. `profile_memory` → allocators, allocation stacks, OldObjectSample by class (allocation site, not retention path)
 5. `gc_efficiency` → GC pause vs bytes freed
-6. `heap_dump` → Eclipse MAT → Path to GC Roots on suspect class (exclude weak/soft references)
+6. `heap_dump` → `parse_hprof_histogram` (shallow histogram; optional `classPrefix`) → Eclipse MAT Path to GC Roots on suspect class (exclude weak/soft references)
 7. AI synthesizes a leak hypothesis from the combined evidence
 
-Related tools: `heap_histogram` (static snapshot), `heap_info`, `check_deadlock` / `analyze_threads structured=true` for lock issues, `profile_jfr_locks` for historical contention.
+Offline client files (no live JVM): `list_offline_files` with `dir`, then `parse_hprof_histogram` on a `.hprof`, or existing JFR tools with an absolute/cwd-relative `.jfr` `filepath`.
+
+Related tools: `heap_histogram` (static snapshot of a live PID), `heap_info`, `check_deadlock` / `analyze_threads structured=true` for lock issues, `profile_jfr_locks` for historical contention.

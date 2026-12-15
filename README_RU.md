@@ -188,13 +188,15 @@ npx @modelcontextprotocol/inspector node dist/index.js
 | `gc_finalizer_info` | `jcmd GC.finalizer_info`. Параметр: `pid`. |
 | `compiler_codecache` | `jcmd Compiler.codecache`. Параметр: `pid`. |
 | `compiler_queue` | `jcmd Compiler.queue`. Параметр: `pid`. |
+| `list_offline_files` | Список `.jfr`/`.hprof` на диске. Опционально `dir` (по умолчанию `recordings/`). Для файлов клиента, не live `list_jfr_recordings`. |
 | `list_jfr_recordings` | Список активных JFR-записей процесса. Использовать перед `stop_profiling` для получения `recordingId`. |
 | `stop_profiling` | Остановка записи и сохранение в recordings/new_profile.jfr. Требует `pid` и `recordingId`. |
 | `check_deadlock` | Проверка Java-level deadlock. Возвращает JSON с потоками, блокировками и циклом. |
 | `analyze_threads` | Дамп потоков (jstack) со сводкой по deadlock. Параметры: `pid`, опционально `topN`, `structured` (JSON с цепочками ожидания). Live-снимок; история: `profile_jfr_locks`. |
 | `heap_histogram` | Гистограмма классов (GC.class_histogram). Параметры: `pid`, опционально `topN` (20), `all` (вызывает full GC). Статический снимок; для роста — `heap_live_histogram_diff`. |
 | `heap_live_histogram_diff` | Два снимка гистограммы с интервалом `intervalSeconds` (по умолчанию 5). Топ классов по росту экземпляров/байт. Первый шаг при подозрении на утечку. |
-| `heap_dump` | Создание .hprof для MAT/VisualVM. После `heap_live_histogram_diff` — Path to GC Roots в MAT. Параметр: `pid`. |
+| `heap_dump` | Снять .hprof с живого PID (`recordings/heap_dump.hprof`). Разбор: `parse_hprof_histogram`; Path to GC Roots — MAT. |
+| `parse_hprof_histogram` | Офлайн-гистограмма классов по готовому `.hprof`. `filepath` (шорткат `heap_dump` или любой путь), опционально `topN`, `classPrefix`. |
 | `heap_info` | Краткая сводка по куче. Параметр: `pid`. |
 | `vm_info` | Информация о JVM: uptime, version, flags. Параметр: `pid`. |
 | `trace_method` | Построение дерева вызовов метода из .jfr. Параметры: `className`, `methodName`. Опционально: `filepath` (по умолчанию new_profile), `topN`. |
@@ -213,6 +215,13 @@ npx @modelcontextprotocol/inspector node dist/index.js
 5. **Остановка и сохранение** → `stop_profiling` с `pid` и `recordingId`
 6. **Анализ** → `parse_jfr_summary`, `profile_memory`, `gc_efficiency`, `profile_time`, `profile_frequency`, `trace_method`, `profile_jfr_network`, `profile_jfr_file_io`, `profile_jfr_locks`, `profile_jfr_native` (в записи должны быть нужные типы событий — см. `start_profiling`: `preset` или `settingsFile` с `.jfc`)
 
+## Пример: офлайн-дамп или запись клиента
+
+1. **Найти файлы** → `list_offline_files` с `dir` (например `/qs/logs`)
+2. **Heap dump** → `parse_hprof_histogram` с путём к `.hprof`; опционально `classPrefix`
+3. **JFR** → те же анализаторы, `filepath` = абсолютный или относительный `.jfr`
+4. Path to GC Roots по-прежнему Eclipse MAT
+
 ## Пример: гипотеза об утечке памяти
 
 1. **Список процессов** → `list_java_processes`
@@ -220,7 +229,7 @@ npx @modelcontextprotocol/inspector node dist/index.js
 3. **Запись под нагрузкой** → `start_profiling` → ожидание → `stop_profiling`
 4. **Профиль аллокаций** → `profile_memory` (`oldObjectSamplesByClass` для подозрительного класса)
 5. **Давление GC** → `gc_efficiency` на том же `.jfr`
-6. **Подтверждение удержания** → `heap_dump` → Eclipse MAT → Path to GC Roots (исключить weak/soft)
+6. **Подтверждение удержания** → `heap_dump` → `parse_hprof_histogram` по размерам классов; Path to GC Roots — Eclipse MAT (исключить weak/soft)
 7. AI формирует связную гипотезу (отдельного tool нет)
 
 ## Удалённая JVM и stdio MCP

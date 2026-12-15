@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 - 2026-12-15
+
+### Features
+
+- `parse_hprof_histogram`: shallow class histogram from an existing `.hprof` (`filepath`, optional `topN`, `classPrefix`).
+- `list_offline_files`: list `.jfr` / `.hprof` on disk (optional `dir`).
+- JFR and HPROF tools accept absolute or cwd-relative client paths, not only files under `recordings/`.
+
+### Publishing
+
+- GitHub Actions publishes to npm with OIDC trusted publishing (no `NPM_TOKEN`).
+
 ## 1.4.3 - 2026-11-24
 
 ### Security

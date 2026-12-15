@@ -4,7 +4,7 @@ import {
   topNFromMap,
 } from "../utils/jfr-parse.js";
 import { streamJfrJsonEvents } from "../utils/jdk.js";
-import { resolveProfilePath } from "../utils/paths.js";
+import { JFR_FILE_NOT_FOUND_HINT, resolveProfilePath } from "../utils/paths.js";
 import { existsSync } from "node:fs";
 import { formatError } from "../utils/errors.js";
 import {
@@ -55,7 +55,7 @@ export async function profileJfrFileIo(input: ProfileJfrFileIoInput, context?: u
     return formatError(
       `File not found: ${filepath}`,
       "FILE_NOT_FOUND",
-      "Create a recording with start_profiling and stop_profiling."
+      JFR_FILE_NOT_FOUND_HINT
     );
   }
 

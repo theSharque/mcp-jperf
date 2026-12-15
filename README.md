@@ -188,13 +188,15 @@ Edit `.continue/config.json`:
 | `gc_finalizer_info` | `jcmd GC.finalizer_info`. Pass `pid`. |
 | `compiler_codecache` | `jcmd Compiler.codecache`. Pass `pid`. |
 | `compiler_queue` | `jcmd Compiler.queue`. Pass `pid`. |
+| `list_offline_files` | List `.jfr`/`.hprof` on disk. Optional `dir` (default `recordings/`). For client files; not live `list_jfr_recordings`. |
 | `list_jfr_recordings` | List active JFR recordings for a process. Use before `stop_profiling` to get `recordingId`. |
 | `stop_profiling` | Stop recording and save to recordings/new_profile.jfr. Requires `pid` and `recordingId`. |
 | `check_deadlock` | Check for Java-level deadlocks. Returns structured JSON with threads, locks, and cycle. |
 | `analyze_threads` | Thread dump (jstack) with deadlock summary. Pass `pid`, optional `topN` (default 10), `structured` (JSON lock-wait chains). Live snapshot; historical locks: `profile_jfr_locks`. |
 | `heap_histogram` | Class histogram (GC.class_histogram). Pass `pid`, optional `topN` (20), `all` (triggers full GC — may pause app). Static snapshot; use `heap_live_histogram_diff` for growth. |
 | `heap_live_histogram_diff` | Two histograms spaced by `intervalSeconds` (default 5). Top classes by instance/byte growth. First step in memory-leak workflow. Pass `pid`, optional `topN`, `all`, `minInstanceDelta`. |
-| `heap_dump` | Create .hprof for MAT/VisualVM. After `heap_live_histogram_diff`, use MAT Path to GC Roots. Pass `pid`. Saved to recordings/heap_dump.hprof. |
+| `heap_dump` | Create .hprof on a live PID (`recordings/heap_dump.hprof`). Analyze with `parse_hprof_histogram`; MAT for Path to GC Roots. |
+| `parse_hprof_histogram` | Offline shallow class histogram from an existing `.hprof`. `filepath` (shortcut `heap_dump` or any path), optional `topN`, `classPrefix`. |
 | `heap_info` | Brief heap summary. Pass `pid`. |
 | `vm_info` | JVM info: uptime, version, flags. Pass `pid`. |
 | `trace_method` | Build call tree for a method from .jfr. Pass `className`, `methodName`. Optional: `filepath` (default new_profile), `topN`. |
@@ -213,6 +215,13 @@ Edit `.continue/config.json`:
 5. **Stop and save** → `stop_profiling` with `pid` and `recordingId`
 6. **Analyze** → `parse_jfr_summary`, `profile_memory`, `gc_efficiency`, `profile_time`, `profile_frequency`, `trace_method`, `profile_jfr_network`, `profile_jfr_file_io`, `profile_jfr_locks`, or `profile_jfr_native` (events must exist in the recording — use `start_profiling` with a suitable preset or `.jfc` via `settingsFile`)
 
+## Example Workflow: Offline client dump or recording
+
+1. **Find files** → `list_offline_files` with `dir` (e.g. `/qs/logs`)
+2. **Heap dump** → `parse_hprof_histogram` with the `.hprof` path; optional `classPrefix` (package)
+3. **JFR recording** → same analyzers as live workflow, `filepath` = absolute or cwd-relative `.jfr`
+4. Path to GC Roots is still Eclipse MAT
+
 ## Example Workflow: Memory leak hypothesis
 
 1. **List processes** → `list_java_processes`
@@ -220,7 +229,7 @@ Edit `.continue/config.json`:
 3. **Record under load** → `start_profiling` → wait → `stop_profiling`
 4. **Allocation profile** → `profile_memory` on `new_profile` (check `oldObjectSamplesByClass` for suspect class)
 5. **GC pressure** → `gc_efficiency` on the same `.jfr`
-6. **Confirm retention** → `heap_dump` → Eclipse MAT → Path to GC Roots (exclude weak/soft references)
+6. **Confirm retention** → `heap_dump` → `parse_hprof_histogram` for class sizes; Eclipse MAT for Path to GC Roots (exclude weak/soft references)
 7. AI builds a coherent leak hypothesis from the combined results (no dedicated tool)
 
 ## Remote JVM (stdio MCP)
